@@ -17,23 +17,20 @@
   .row span{word-break:break-all;font-size:14px}
   button{cursor:pointer;background:#22c55e;color:#052e16;border:0;border-radius:8px;padding:8px 12px;font-weight:700;white-space:nowrap}
   button.secondary{background:#334155;color:#fff}
+  button.warn{background:#facc15;color:#422006}
   .check{display:flex;gap:10px;align-items:center;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;margin:8px 0}
-  .check .icon{font-size:20px}
-  .fail{color:#f87171}
   .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;background:#14532d;color:#bbf7d0}
   .badge.fail{background:#7f1d1d;color:#fecaca}
   .badge.warn{background:#713f12;color:#fde68a}
   pre{white-space:pre-wrap;word-break:break-all;background:#020617;border:1px solid #334155;border-radius:10px;padding:12px;font-size:12px;max-height:320px;overflow:auto}
-  details summary{cursor:pointer;font-weight:700}
   .muted{color:#94a3b8;font-size:13px}
   a{color:#4ade80}
   input{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;box-sizing:border-box}
-  .manualBox{display:none;background:#431407;border:1px solid #f87171;border-radius:12px;padding:16px;margin:12px 0}
+  .fail{color:#f87171}
 </style>
 </head>
 <body>
 <div class="wrap">
-
 <div class="card">
   <h1>Listo ✅</h1>
   <p id="statusLine">Verificando tu conexion...</p>
@@ -41,234 +38,152 @@
   <p><b>Ahora prueba:</b> desde otro celular, mandale un mensaje al numero conectado. Debe llegar a tu panel / webhook, no a esta landing.</p>
   <p><a href="/">← Conectar otro numero</a> &nbsp; <button class="secondary" id="btnReverificar">Re-verificar ahora</button></p>
   <p id="errorBox" class="fail" style="display:none"></p>
+  <p class="muted">Fuente: docs EasyCoexistence - GET /connect-sessions/:id + GET /connections/:id?credentials=1. Sin ?credentials=1 no viene token.</p>
 </div>
 
 <div class="card" id="datosCard" style="display:none">
-  <h2>1. Datos de la conexion - lo que necesita tu panel</h2>
-  <p class="muted">Esto viene directo de Easy con tu session, sin entrar al panel de Easy.</p>
-
-  <div class="row"><div><b>Numero</b><span id="vNumero">-</span></div><button data-copy="number">Copiar</button></div>
+  <h2>1. Datos de la conexion - segun docs Easy</h2>
+  <div class="row"><div><b>Numero (phone)</b><span id="vNumero">-</span></div><button data-copy="phone">Copiar</button></div>
+  <div class="row"><div><b>Nombre</b><span id="vNombre">-</span></div><span></span></div>
   <div class="row"><div><b>WABA ID</b><span id="vWaba">-</span></div><button data-copy="waba_id">Copiar</button></div>
   <div class="row"><div><b>Phone Number ID</b><span id="vPhoneId">-</span></div><button data-copy="phone_number_id">Copiar</button></div>
-  <div class="row"><div><b>App ID</b><span id="vAppId">-</span></div><button data-copy="app_id">Copiar</button></div>
-  <div class="row"><div><b>Access Token</b><span id="vToken">-</span><br><span class="muted">Se copia completo pero solo se muestra enmascarado.</span></div><button data-copy="access_token">Copiar token</button></div>
-  <div class="row"><div><b>Webhook URL que quedo en Easy</b><span id="vWebhook">-</span></div><button data-copy="webhook_url">Copiar</button></div>
-  <div class="row"><div><b>Verify Token</b><span id="vVerify">-</span></div><button data-copy="webhook_verify_token">Copiar</button></div>
-  <div class="row"><div><b>Modo inbound</b><span id="vModo">-</span></div><span></span></div>
+  <div class="row"><div><b>Connection ID</b><span id="vConnId">-</span></div><button data-copy="connection_id">Copiar</button></div>
+  <div class="row"><div><b>Access Token (credentials.access_token)</b><span id="vToken">-</span><br><span class="muted">Solo con ?credentials=1. Se copia completo, se muestra enmascarado.</span></div><button data-copy="access_token">Copiar token</button></div>
+  <div class="row"><div><b>Graph API Base</b><span id="vBase">-</span></div><span></span></div>
+  <div class="row"><div><b>Send Endpoint</b><span id="vSend">-</span></div><button data-copy="send_endpoint">Copiar</button></div>
+  <div class="row"><div><b>Webhook URL que quedo (donde Meta entrega directo)</b><span id="vWebhook">-</span></div><button data-copy="webhook_url">Copiar</button></div>
+  <div class="row"><div><b>token_ready</b><span id="vTokenReady">-</span></div><span></span></div>
+  <div class="row"><div><b>Calidad / Tier</b><span id="vCalidad">-</span></div><span></span></div>
+  <div class="row"><div><b>last_error de Easy</b><span id="vLastError">-</span></div><span></span></div>
   <div class="row"><div><b>External Ref</b><span id="vRef">-</span></div><span></span></div>
-
-  <div id="manualBox" class="manualBox">
-    <b>Easy no devolvio los IDs por API, pegalos de Easy una vez:</b>
-    <p class="muted">Easy &gt; Conexiones &gt; tu numero &gt; baja a "Usa la Cloud API de Meta directamente" y copia de ahi.</p>
-    <input id="mWaba" placeholder="WABA ID">
-    <input id="mPhone" placeholder="Phone Number ID">
-    <input id="mToken" placeholder="Access Token - pegalo completo">
-    <input id="mApp" placeholder="App ID - de Identificadores tecnicos (opcional)">
-    <button id="btnUsarManual">Usar estos datos y verificar</button>
+  <p class="muted">Nota: verify_token NO lo devuelve la API. Es el que mandaste al crear la sesion. Si necesitas arreglar el webhook, pegalo abajo.</p>
+  <div id="fixBox" style="display:none;background:#431407;border:1px solid #f87171;border-radius:12px;padding:14px;margin:12px 0">
+    <b>Webhook NO aplicado segun Easy (last_error).</b>
+    <p class="muted">Docs: se arregla con PUT /connections/:id/webhook. Pega el webhook_url y verify_token que usaste en el formulario.</p>
+    <input id="fWebhook" placeholder="Webhook URL">
+    <input id="fVerify" placeholder="Webhook Verify Token">
+    <button id="btnFixWebhook" class="warn">Reintentar webhook con PUT</button>
+    <p id="fixResult" class="muted"></p>
   </div>
-
   <button id="btnCopiarTodo">Copiar todo para SellerChat</button>
-  <p class="muted" id="copiadoMsg" style="display:none">Copiado ✅ Pegalo en tu panel.</p>
+  <p class="muted" id="copiadoMsg" style="display:none">Copiado ✅</p>
 </div>
 
 <div class="card" id="verifCard" style="display:none">
-  <h2>2. Verificacion contra Meta - ¿todo quedo OK?</h2>
-  <p class="muted">Esto consulta la Graph API con tu token para saber que app esta suscrita y si tu webhook responde.</p>
-
-  <div class="check"><span class="icon" id="cPhoneIcon">⏳</span><div><b>Numero existe en Meta</b><br><span id="cPhoneText" class="muted">Verificando...</span></div></div>
-  <div class="check"><span class="icon" id="cWabaIcon">⏳</span><div><b>WABA existe</b><br><span id="cWabaText" class="muted">Verificando...</span></div></div>
-  <div class="check"><span class="icon" id="cAppIcon">⏳</span><div><b>App suscrita a la WABA</b><br><span id="cAppText" class="muted">Verificando...</span></div></div>
-  <div class="check"><span class="icon" id="cHookIcon">⏳</span><div><b>Webhook de tu panel responde</b><br><span id="cHookText" class="muted">Verificando...</span></div></div>
-
+  <h2>2. Verificacion - ¿todo quedo OK?</h2>
+  <div class="check"><span class="icon" id="cPhoneIcon">⏳</span><div><b>Numero existe en Meta (Graph API con tu token)</b><br><span id="cPhoneText" class="muted">Verificando...</span></div></div>
+  <div class="check"><span class="icon" id="cTplIcon">⏳</span><div><b>WABA + Templates accesibles con tu token</b><br><span id="cTplText" class="muted">Verificando...</span></div></div>
+  <div class="check"><span class="icon" id="cHookIcon">⏳</span><div><b>Webhook aplicado en Easy</b><br><span id="cHookText" class="muted">Verificando...</span></div></div>
   <h2>3. Que poner en SellerChat</h2>
   <div class="row"><div><b>Phone Number ID</b><span id="sPhone">-</span></div></div>
   <div class="row"><div><b>WABA ID</b><span id="sWaba">-</span></div></div>
   <div class="row"><div><b>Number</b><span id="sNumero">-</span></div></div>
   <div class="row"><div><b>Access Token</b><span>Usa el boton Copiar token de arriba</span></div></div>
-  <div class="row"><div><b>App ID</b><span id="sApp">-</span></div></div>
-  <p class="muted">Nota: el callback_url que ves en Meta con /subscriptions siempre es el de Easy, porque Easy es el Tech Provider. Tu webhook de SellerChat se verifica por el campo webhook_url de Easy + el ping de arriba, no buscando tu URL en Meta.</p>
+  <div class="row"><div><b>App ID</b><span>En Coexistence con Easy no necesitas App ID propio. El token ya viene del app de Easy. Si tu panel lo exige, dejalo en blanco o usa el de Identificadores tecnicos en Easy.</span></div></div>
 </div>
 
 <div class="card">
-  <h2>Debug</h2>
-  <details open>
-    <summary>Ver respuesta completa de Easy / Meta</summary>
-    <pre id="out">Cargando...</pre>
-  </details>
+  <h2>Debug (token enmascarado)</h2>
+  <details open><summary>Ver respuesta completa</summary><pre id="out">Cargando...</pre></details>
 </div>
-
 </div>
 
 <script>
-let CONN = {};
-let VER = {};
-let SESSION = '';
-let EXTERNAL_REF = '';
-
-function maskToken(t){
-  if(!t) return '-';
-  if(t.length <= 8) return '••••••••';
-  return '••••' + t.slice(-4);
-}
-function maskVerify(t){
-  if(!t) return '-';
-  if(t.length <= 6) return '••••';
-  return t.slice(0,3) + '••••' + t.slice(-2);
-}
-function setCheck(iconId, textId, ok, text){
-  document.getElementById(iconId).textContent = ok === true ? '✅' : ok === false ? '❌' : '⚠️';
-  document.getElementById(textId).textContent = text;
-}
-function setBadge(text, type){
-  const b = document.getElementById('statusBadge');
-  b.textContent = text;
-  b.className = 'badge' + (type === 'fail' ? ' fail' : type === 'warn' ? ' warn' : '');
-}
-async function copyText(txt){
-  try{ await navigator.clipboard.writeText(txt || ''); return true; }
-  catch(e){
-    const ta = document.createElement('textarea');
-    ta.value = txt || ''; document.body.appendChild(ta); ta.select();
-    document.execCommand('copy'); ta.remove(); return true;
-  }
-}
+let CONN = {}; let VER = {}; let SESSION=''; let CONNECTION_ID=''; let EXTERNAL_REF='';
+function maskToken(t){ if(!t) return '-'; if(t.length<=8) return '••••••••'; return '••••'+t.slice(-4); }
+function setCheck(i,t,ok,txt){ document.getElementById(i).textContent = ok===true?'✅':ok===false?'❌':'⚠️'; document.getElementById(t).textContent = txt; }
+function setBadge(txt,type){ const b=document.getElementById('statusBadge'); b.textContent=txt; b.className='badge'+(type==='fail'?' fail':type==='warn'?' warn':''); }
+async function copyText(txt){ try{ await navigator.clipboard.writeText(txt||''); }catch(e){ const ta=document.createElement('textarea'); ta.value=txt||''; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } }
 function renderConn(){
-  document.getElementById('vNumero').textContent = CONN.number || '-';
+  document.getElementById('vNumero').textContent = CONN.phone || '-';
+  document.getElementById('vNombre').textContent = CONN.name || '-';
   document.getElementById('vWaba').textContent = CONN.waba_id || '-';
   document.getElementById('vPhoneId').textContent = CONN.phone_number_id || '-';
-  document.getElementById('vAppId').textContent = CONN.app_id || 'Ver en Identificadores tecnicos en Easy';
+  document.getElementById('vConnId').textContent = CONN.connection_id || '-';
   document.getElementById('vToken').textContent = maskToken(CONN.access_token);
+  document.getElementById('vBase').textContent = CONN.graph_api_base || '-';
+  document.getElementById('vSend').textContent = CONN.send_endpoint || '-';
   document.getElementById('vWebhook').textContent = CONN.webhook_url || '-';
-  document.getElementById('vVerify').textContent = maskVerify(CONN.webhook_verify_token);
-  document.getElementById('vModo').textContent = CONN.inbound_mode || 'Directo a tu sistema';
+  document.getElementById('vTokenReady').textContent = CONN.token_ready ? 'true ✅ - hay token' : 'false ❌ - sin token, hay que reconectar';
+  document.getElementById('vCalidad').textContent = (CONN.quality_rating||'-') + ' / ' + (CONN.messaging_tier||'-');
+  document.getElementById('vLastError').textContent = CONN.last_error || 'null (sin error)';
   document.getElementById('vRef').textContent = CONN.external_ref || EXTERNAL_REF || '-';
   document.getElementById('sPhone').textContent = CONN.phone_number_id || '-';
   document.getElementById('sWaba').textContent = CONN.waba_id || '-';
-  document.getElementById('sNumero').textContent = CONN.number || '-';
-  document.getElementById('sApp').textContent = CONN.app_id || '-';
-  const masked = JSON.parse(JSON.stringify({ conn: CONN, verify: VER }, function(k,v){
-    if(k === 'access_token') return maskToken(v);
-    if(k === 'webhook_verify_token') return maskVerify(v);
-    return v;
-  }));
+  document.getElementById('sNumero').textContent = CONN.phone || '-';
+  const masked = JSON.parse(JSON.stringify({conn:CONN, verify:VER}, function(k,v){ if(k==='access_token') return maskToken(v); return v; }));
   document.getElementById('out').textContent = JSON.stringify(masked, null, 2);
+  // Si webhook no aplicado, mostrar fix
+  if(CONN.last_error && String(CONN.last_error).startsWith('webhook_url was not applied')){
+    document.getElementById('fixBox').style.display='block';
+    document.getElementById('fWebhook').value = CONN.webhook_url || '';
+  }
 }
 async function verify(){
-  if(!CONN.waba_id || !CONN.phone_number_id || !CONN.access_token){
-    setBadge('Faltan datos', 'warn');
-    document.getElementById('statusLine').textContent = 'Conectado, pero faltan WABA / Phone ID / Token. Pegalos abajo una vez y verificamos.';
-    document.getElementById('manualBox').style.display = 'block';
-    document.getElementById('mWaba').value = CONN.waba_id || '';
-    document.getElementById('mPhone').value = CONN.phone_number_id || '';
-    document.getElementById('mToken').value = CONN.access_token || '';
-    document.getElementById('mApp').value = CONN.app_id || '';
-    return;
-  }
-  document.getElementById('verifCard').style.display = 'block';
-  document.getElementById('statusLine').textContent = 'Verificando contra Meta...';
+  document.getElementById('verifCard').style.display='block';
   try{
-    const rv = await fetch('/api/easy-verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(CONN)
-    });
-    const ver = await rv.json();
-    VER = ver;
-    if(!rv.ok) throw new Error(ver.error || 'Error en verificacion');
-    setCheck('cPhoneIcon','cPhoneText', ver.phone && ver.phone.ok, ver.phone && ver.phone.ok
-      ? 'OK - ' + (ver.phone.display_phone_number || '') + ' | Calidad: ' + (ver.phone.quality_rating || 'Sin calificacion') + ' | Limite: ' + (ver.phone.messaging_limit_tier || '250/dia')
-      : 'Fallo - ' + JSON.stringify((ver.phone && ver.phone.data) || ver.phone || {}));
-    setCheck('cWabaIcon','cWabaText', ver.waba && ver.waba.ok, ver.waba && ver.waba.ok
-      ? 'OK - ' + (ver.waba.name || ver.waba.id || '')
-      : 'Fallo - ' + JSON.stringify((ver.waba && ver.waba.data) || ver.waba || {}));
-    const appIds = (ver.subscribed_apps && ver.subscribed_apps.app_ids) || [];
-    setCheck('cAppIcon','cAppText', appIds.length > 0, appIds.length > 0
-      ? 'Apps suscritas: ' + appIds.join(', ') + (ver.app_id_coincide === true ? ' | ✅ Coincide con tu App ID' : ver.app_id_coincide === false ? ' | ⚠️ No coincide con tu App ID' : '')
-      : 'Sin apps suscritas - la WABA no tiene app suscrita');
-    setCheck('cHookIcon','cHookText', ver.webhook_ping && ver.webhook_ping.ok, ver.webhook_ping && ver.webhook_ping.ok
-      ? 'Responde - Status ' + ver.webhook_ping.status + ' - ' + (ver.webhook_ping.note || '')
-      : 'No responde - ' + ((ver.webhook_ping && ver.webhook_ping.note) || 'fetch failed') + ' - Revisa que tu webhook de SellerChat este vivo');
-    setBadge('Conectado', '');
-    document.getElementById('statusLine').textContent = 'Conectado. Estos son los datos que tu panel necesita, ya verificados abajo.';
-    document.getElementById('errorBox').style.display = 'none';
+    const rv = await fetch('/api/easy-verify', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(CONN) });
+    const ver = await rv.json(); VER = ver;
+    setCheck('cPhoneIcon','cPhoneText', ver.phone && ver.phone.ok, ver.phone && ver.phone.ok ? 'OK - '+(ver.phone.display_phone_number||'')+' | Calidad: '+(ver.phone.quality_rating||'-')+' | Limite: '+(ver.phone.messaging_limit_tier||'-') : 'Fallo - '+JSON.stringify((ver.phone&&ver.phone.data)||ver.phone||{}));
+    setCheck('cTplIcon','cTplText', ver.waba_templates && ver.waba_templates.ok, ver.waba_templates && ver.waba_templates.ok ? 'OK - Templates accesibles, count: '+(ver.waba_templates.count||0) : 'Fallo - '+(ver.waba_templates&&ver.waba_templates.note||JSON.stringify(ver.waba_templates||{})));
+    const wh = ver.webhook || {};
+    setCheck('cHookIcon','cHookText', wh.ok, wh.ok ? 'OK - webhook_url guardado: '+(wh.webhook_url||'')+' | Ping: '+((wh.ping&&wh.ping.note)||'') : 'NO aplicado - '+(wh.last_error||wh.note||'revisa last_error'));
+    setBadge(ver.todo_ok ? 'Conectado y verificado' : 'Conectado con detalle', ver.todo_ok ? '' : 'warn');
+    document.getElementById('statusLine').textContent = ver.todo_ok ? 'Conectado. Todo verificado abajo.' : 'Conectado, pero revisa los checks abajo.';
+    document.getElementById('errorBox').style.display='none';
   }catch(e){
-    document.getElementById('errorBox').style.display = 'block';
-    document.getElementById('errorBox').textContent = 'Error en verificacion: ' + e.message;
-    setBadge('Error en verificacion', 'fail');
+    document.getElementById('errorBox').style.display='block';
+    document.getElementById('errorBox').textContent='Error en verificacion: '+e.message;
+    setBadge('Error en verificacion','fail');
   }
   renderConn();
 }
 async function load(){
   const params = new URLSearchParams(location.search);
-  SESSION = params.get('session') || '';
-  EXTERNAL_REF = params.get('external_ref') || '';
-  const status = params.get('status') || '';
-  document.getElementById('sessionLine').textContent = SESSION ? 'session: ' + SESSION.slice(0,12) + '...' : '';
-  document.getElementById('out').textContent = location.search || '(sin parametros en la URL)';
-  if(!SESSION){
-    document.getElementById('statusLine').textContent = 'No llego session en la URL. Vuelve a dar Conectar desde la landing.';
-    setBadge('Sin session', 'fail');
-    return;
-  }
-  if(status && status !== 'connected'){
-    document.getElementById('statusLine').textContent = 'Easy devolvio status: ' + status;
-  }
+  SESSION = params.get('session')||''; CONNECTION_ID = params.get('connection_id')||''; EXTERNAL_REF = params.get('external_ref')||'';
+  document.getElementById('sessionLine').textContent = SESSION ? 'session: '+SESSION.slice(0,12)+'...' : '';
+  document.getElementById('out').textContent = location.search || '(sin parametros)';
+  if(!SESSION && !CONNECTION_ID){ document.getElementById('statusLine').textContent='No llego session ni connection_id. Vuelve a dar Conectar.'; setBadge('Sin session','fail'); return; }
   try{
-    const r = await fetch('/api/easy-connection?session=' + encodeURIComponent(SESSION) + '&external_ref=' + encodeURIComponent(EXTERNAL_REF));
-    const conn = await r.json();
-    if(!r.ok) throw new Error(conn.error || 'No se pudo traer la conexion de Easy');
-    CONN = conn;
-    CONN.session = SESSION;
-    CONN.external_ref = conn.external_ref || EXTERNAL_REF;
-    document.getElementById('datosCard').style.display = 'block';
+    const q = '/api/easy-connection?session='+encodeURIComponent(SESSION)+'&connection_id='+encodeURIComponent(CONNECTION_ID)+'&external_ref='+encodeURIComponent(EXTERNAL_REF);
+    const r = await fetch(q); const conn = await r.json();
+    if(!r.ok) throw new Error(conn.error || 'No se pudo traer la conexion');
+    CONN = conn; CONNECTION_ID = conn.connection_id || CONNECTION_ID;
+    document.getElementById('datosCard').style.display='block';
     renderConn();
+    if(!conn.token_ready || !conn.access_token){
+      document.getElementById('statusLine').textContent='Conectado pero token_ready es false: Meta no entrego token. Hay que hacer otra sesion de conexion (docs: reconexion emite token).';
+      setBadge('Sin token','warn');
+      document.getElementById('verifCard').style.display='block';
+      setCheck('cPhoneIcon','cPhoneText',false,'Sin token no se puede consultar Graph API.');
+      setCheck('cTplIcon','cTplText',false,'Sin token no se puede consultar templates.');
+      setCheck('cHookIcon','cHookText', !!conn.webhook_url, conn.webhook_url ? 'Webhook guardado: '+conn.webhook_url : 'Sin webhook_url');
+      return;
+    }
     await verify();
   }catch(e){
-    document.getElementById('errorBox').style.display = 'block';
-    document.getElementById('errorBox').textContent = 'Error: ' + e.message;
-    setBadge('Error', 'fail');
-    document.getElementById('out').textContent = 'Error: ' + e.message;
+    document.getElementById('errorBox').style.display='block';
+    document.getElementById('errorBox').textContent='Error: '+e.message;
+    setBadge('Error','fail');
+    document.getElementById('out').textContent='Error: '+e.message;
   }
 }
 document.addEventListener('click', async function(ev){
-  const btn = ev.target.closest('[data-copy]');
-  if(btn){
-    const key = btn.getAttribute('data-copy');
-    const val = CONN[key] || '';
-    if(!val) return;
-    await copyText(val);
-    const old = btn.textContent; btn.textContent = 'Copiado ✅';
-    setTimeout(function(){ btn.textContent = old; }, 1500);
-  }
+  const btn = ev.target.closest('[data-copy]'); if(btn){ const k=btn.getAttribute('data-copy'); const v=CONN[k]||''; if(!v) return; await copyText(v); const o=btn.textContent; btn.textContent='Copiado ✅'; setTimeout(function(){btn.textContent=o;},1500); }
 });
 document.getElementById('btnCopiarTodo').addEventListener('click', async function(){
-  const txt = 'Phone Number ID: ' + (CONN.phone_number_id || '') + '\n'
-    + 'WABA ID: ' + (CONN.waba_id || '') + '\n'
-    + 'Number: ' + (CONN.number || '') + '\n'
-    + 'Access Token: ' + (CONN.access_token || '') + '\n'
-    + 'App ID: ' + (CONN.app_id || '') + '\n'
-    + 'Webhook URL: ' + (CONN.webhook_url || '') + '\n'
-    + 'Verify Token: ' + (CONN.webhook_verify_token || '');
-  await copyText(txt);
-  document.getElementById('copiadoMsg').style.display = 'block';
-  setTimeout(function(){ document.getElementById('copiadoMsg').style.display = 'none'; }, 3000);
+  const txt='Phone Number ID: '+(CONN.phone_number_id||'')+'\nWABA ID: '+(CONN.waba_id||'')+'\nNumber: '+(CONN.phone||'')+'\nAccess Token: '+(CONN.access_token||'')+'\nGraph Base: '+(CONN.graph_api_base||'')+'\nSend Endpoint: '+(CONN.send_endpoint||'')+'\nWebhook URL: '+(CONN.webhook_url||'')+'\nConnection ID: '+(CONN.connection_id||'');
+  await copyText(txt); document.getElementById('copiadoMsg').style.display='block'; setTimeout(function(){document.getElementById('copiadoMsg').style.display='none';},3000);
 });
-document.getElementById('btnUsarManual').addEventListener('click', async function(){
-  CONN.waba_id = document.getElementById('mWaba').value.trim();
-  CONN.phone_number_id = document.getElementById('mPhone').value.trim();
-  CONN.access_token = document.getElementById('mToken').value.trim();
-  CONN.app_id = document.getElementById('mApp').value.trim() || CONN.app_id || '';
-  if(!CONN.waba_id || !CONN.phone_number_id || !CONN.access_token){
-    alert('Falta WABA, Phone ID o Token'); return;
-  }
-  document.getElementById('manualBox').style.display = 'none';
-  renderConn();
-  await verify();
+document.getElementById('btnFixWebhook').addEventListener('click', async function(){
+  const webhook_url=document.getElementById('fWebhook').value.trim();
+  const webhook_verify_token=document.getElementById('fVerify').value.trim();
+  if(!webhook_url||!webhook_verify_token){ alert('Falta webhook_url y verify_token'); return; }
+  const r=await fetch('/api/easy-fix-webhook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({connection_id:CONN.connection_id,webhook_url,webhook_verify_token})});
+  const j=await r.json(); document.getElementById('fixResult').textContent = r.ok ? 'OK - webhook reintentado. Vuelve a verificar.' : 'Error: '+JSON.stringify(j);
+  if(r.ok) await load();
 });
-document.getElementById('btnReverificar').addEventListener('click', async function(){
-  if(CONN && CONN.waba_id) await verify();
-  else await load();
-});
+document.getElementById('btnReverificar').addEventListener('click', async function(){ if(CONN && CONN.waba_id) await verify(); else await load(); });
 load();
 </script>
 </body>
