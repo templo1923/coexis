@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>WhatKiamber — Conectar WhatsApp con Coexistence</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="logo">What<span>Kiamber</span></div>
+  <div><button class="btn btn-ghost" onclick="document.getElementById('form-card').scrollIntoView({behavior:'smooth'})">Probar Coexistence</button></div>
+</div></header>
+
+<div class="wrap">
+  <div class="hero">
+    <h1>Conecta tu WhatsApp <span>sin que leamos tus mensajes</span></h1>
+    <p>Coexistence con EasyCoexistence + Meta Cloud API. Tus mensajes van directo de Meta a <b>tu panel</b>. No pasan por esta landing ni por Easy. Esta landing solo sirve para conectarte.</p>
+    <p style="font-size:13px;color:#94a3b8">Prueba limpia — sin Ranvedix, sin SDK de Meta en el frontend, sin key en el navegador.</p>
+  </div>
+
+  <div class="alert">⚠️ <b>La key de Easy NUNCA va aquí.</b> Solo va en <code>.env</code> en tu PC y en Vercel → Settings → Environment Variables. Si ya la pegaste en un chat, revócala y crea otra.</div>
+
+  <div class="card" id="form-card">
+    <h2 style="margin-top:0">1. ¿A dónde deben llegar los mensajes?</h2>
+    <p>Esto es <b>por conexión / por número</b>, no por cliente. Si el mismo cliente tiene otro panel, repites esto con otra URL.</p>
+
+    <label for="externalRef">External ref — nombre del cliente o del número</label>
+    <input id="externalRef" value="prueba-maikol-01" placeholder="ej. prueba-maikol-01" />
+
+    <label for="webhookUrl">Webhook URL del panel — ahí Meta va a mandar los mensajes</label>
+    <input id="webhookUrl" placeholder="https://panel.sellerchat.ai/api/whatsapp/webhook/..." />
+    <small>Para probar en local / sin panel: <code>https://TU-NGROK.ngrok-free.app/api/easy-webhook</code><br>Para probar con tu panel real: pega la URL completa de tu panel.</small>
+
+    <label for="verifyToken">Verify Token de ese panel</label>
+    <input id="verifyToken" placeholder="El token que tu panel espera para verificar" />
+    <small>Debe ser EXACTAMENTE el que tu panel usa para responder el <code>hub.challenge</code>. Si no coincide, Meta rechaza la URL.</small>
+
+    <label for="redirectUrl">Redirect URL después de conectar (opcional)</label>
+    <input id="redirectUrl" placeholder="Se llena solo con tu dominio + /connect/return" />
+    <small>Si lo dejas vacío, usa <code>https://TU-DOMINIO.vercel.app/connect/return</code></small>
+
+    <button class="bigbtn" id="btnConnect">Conectar WhatsApp con Coexistence →</button>
+    <p id="msg" style="margin-top:12px"></p>
+    <pre id="debug" style="display:none"></pre>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">2. Qué pasa después</h2>
+    <div class="steps">
+      <div class="step"><b>1. Tu backend crea la sesión</b><br>La landing llama a <code>POST /api/easy-connect</code> con lo que pusiste arriba.</div>
+      <div class="step"><b>2. Te redirige a Easy</b><br>Easy te da una URL hosted. Ahí haces el Embedded Signup con Coexistence.</div>
+      <div class="step"><b>3. Meta manda directo a tu panel</b><br>Desde ese segundo, los mensajes van Meta → tu panel. No pasan por esta landing.</div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin-top:0">✅ Checklist prueba</h3>
+      <label><input type="checkbox"> Key en Vercel (no en el código)</label><br>
+      <label><input type="checkbox"> Events URL puesta en Easy</label><br>
+      <label><input type="checkbox"> Sesión creada, abrió URL de Easy</label><br>
+      <label><input type="checkbox"> Número conectado con Coexistence</label><br>
+      <label><input type="checkbox"> Mensaje de prueba llegó a mi panel</label><br>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Qué poner en Easy</h3>
+      <p><b>Events URL (una sola vez):</b><br><code>https://TU-DOMINIO.vercel.app/api/easy-events</code></p>
+      <p><b>NO pongas</b> el webhook de mensajes en el Dashboard. Ese va por cada número en el formulario de arriba.</p>
+      <p><a href="/README.html">Ver guía completa →</a></p>
+    </div>
+  </div>
+
+  <div class="footer">WhatKiamber — Built on Meta Cloud API · <a href="/privacy.html">Privacidad</a> · <a href="/terms.html">Términos</a></div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

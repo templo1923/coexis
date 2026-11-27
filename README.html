@@ -1,0 +1,110 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Guía</title><link rel="stylesheet" href="/style.css"></head>
+<body><div class="wrap"><div class="card"><h1>Guía — Qué poner dónde</h1><pre style="white-space:pre-wrap;background:#f8fafc;color:#0f172a"># Landing nueva — EasyCoexistence / Coexistence — Repo nuevo
+
+Landing limpia, sin Ranvedix, sin SDK de Meta en el frontend.
+
+## Qué hay en este zip
+
+```
+landing-easy-nueva/
+├── index.html              → Landing + formulario por conexión
+├── app.js                  → Llama a /api/easy-connect, redirige a Easy
+├── style.css
+├── connect-return.html     → Página a la que vuelves después de conectar
+├── api/
+│   ├── easy-connect.js     → Crea POST /connect-sessions en Easy
+│   ├── easy-webhook.js     → Solo prueba local (si webhook apunta a esta landing)
+│   ├── easy-events.js      → Events URL (una sola vez en Easy)
+│   └── easy-status.js      → Consulta sesión por ?session_id=
+├── package.json
+├── vercel.json
+├── .env.example
+├── .gitignore              → Ya ignora .env
+├── privacy.html / terms.html
+└── README.md (este archivo)
+```
+
+## PASO 1 — Crear el repo nuevo en GitHub
+
+1. Ve a github.com/new
+2. Nombre: `landing-easy-coexistence` (o el que quieras, sin espacios)
+3. Private o Public, como prefieras. **NO subas la key.**
+4. Create repository.
+
+## PASO 2 — Subir este zip al repo
+
+Opción fácil (sin comandos):
+1. Descomprime el zip en tu PC.
+2. En el repo nuevo en GitHub, clic **Add file → Upload files**.
+3. Arrastra TODOS los archivos y carpetas de adentro del zip (incluida la carpeta `api/`).
+4. Commit.
+
+Opción con comandos (en tu PC, dentro de la carpeta descomprimida):
+```
+git init
+git add .
+git commit -m "Landing nueva EasyCoexistence"
+git branch -M main
+git remote add origin https://github.com/TU-USUARIO/landing-easy-coexistence.git
+git push -u origin main
+```
+
+## PASO 3 — Conectar Vercel al repo nuevo
+
+1. vercel.com → Add New → Project → Import tu repo nuevo.
+2. Framework: Other / déjalo en automático.
+3. **NO** conectes Supabase. Este proyecto no lo usa.
+4. Deploy.
+5. Te dará un dominio como: `https://landing-easy-coexistence.vercel.app` — GUÁRDALO, lo vas a usar en Easy.
+
+## PASO 4 — Qué poner en Vercel (DÓNDE VA LA KEY)
+
+Vercel → tu proyecto → Settings → Environment Variables → Add New:
+
+| Name | Value | Dónde lo sacas |
+|---|---|---|
+| `EASYCOEXISTENCE_API_KEY` | `ec_live_...` | Easy Dashboard → Developers → Create key |
+| `EASYCOEXISTENCE_BASE_URL` | `https://api.easycoexistence.com` | Ya viene así, puedes ponerlo o dejarlo |
+| `EASY_WEBHOOK_VERIFY_TOKEN` | Un token largo que tú inventas | Solo para prueba local, ej. `prueba-1234-token-largo-...` |
+
+Después de ponerlas: **Redeploy** en Vercel (Deployments → ⋯ → Redeploy). Si no, no las toma.
+
+## PASO 5 — Qué poner en Easy Dashboard
+
+1. Entra a EasyCoexistence Dashboard.
+2. **Developers / API Keys:** crea la key y cópiala a Vercel (paso 4). **Nunca** la pegues en `index.html` o `app.js`.
+3. **Events / Webhooks / Events URL — UNA SOLA VEZ:**
+```
+https://TU-DOMINIO.vercel.app/api/easy-events
+```
+   Reemplaza TU-DOMINIO con el que te dio Vercel.
+4. **NO pongas** el webhook de mensajes en el Dashboard. Ese va por cada número, en el formulario de la landing.
+
+## PASO 6 — Probar
+
+1. Abre tu landing: `https://TU-DOMINIO.vercel.app`
+2. Llena el formulario:
+   - **External ref:** `prueba-maikol-01`
+   - **Webhook URL:** URL de tu panel donde deben llegar los mensajes. Ej: `https://panel.sellerchat.ai/api/whatsapp/webhook/...`
+     - Si aún no quieres usar tu panel: pon tu ngrok `https://xxxx.ngrok-free.app/api/easy-webhook`
+   - **Verify Token:** el que tu panel espera. Debe ser EXACTO.
+   - **Redirect:** déjalo vacío, se llena solo.
+3. Clic **Conectar** → te redirige a la URL hosted de Easy.
+4. Conectas el número con **Coexistence** en el Embedded Signup.
+5. Vuelves a `/connect/return`.
+6. Desde otro celular, mándale un mensaje al número conectado → debe llegar directo a tu panel.
+
+## Si algo falla
+
+- `Falta EASYCOEXISTENCE_API_KEY` → no la pusiste en Vercel o no hiciste Redeploy.
+- `webhook_url debe ser https` → pusiste http.
+- `Verify token no coincide` → el token del formulario no es el que tu panel espera.
+- `Easy no devolvió hosted_url` → key inválida o `EASYCOEXISTENCE_BASE_URL` mal.
+- Mensajes no llegan → revisa que `webhook_url` sea la del panel correcto, no la de la landing, y que tu panel responda `hub.challenge`.
+
+## Seguridad
+
+- Revoca cualquier key que hayas pegado en un chat y crea una nueva.
+- `.env` nunca se sube: ya está en `.gitignore`.
+- Esta landing no guarda mensajes.
+</pre><p><a href="/">← Volver a la landing</a></p></div></div></body></html>
