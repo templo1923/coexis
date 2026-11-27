@@ -4,16 +4,17 @@ export default async function handler(req, res) {
   }
 
   const apiKey = process.env.EASYCOEXISTENCE_API_KEY || process.env.EC_API_KEY;
-  const baseUrl = (process.env.EASYCOEXISTENCE_BASE_URL || 'https://easycoexistence.com/api/v1').replace(/\/$/, '');
-
   if (!apiKey) {
     return res.status(500).json({ error: 'Falta EASYCOEXISTENCE_API_KEY en Vercel' });
   }
 
+  // FIJO, no usa la variable BASE_URL que te está tumbando el fetch
+  const url = 'https://easycoexistence.com/api/v1/connect-sessions';
+
   const { webhook_url, webhook_verify_token, external_ref } = req.body || {};
 
   try {
-    const r = await fetch(`${baseUrl}/connect-sessions`, {
+    const r = await fetch(url, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
@@ -22,21 +23,23 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         channel: 'whatsapp',
         redirect_url: 'https://coexis-one.vercel.app/connect-return.html',
-        external_ref: external_ref || 'maik',
+        external_ref: external_ref || 'prueba-maikol-01',
         webhook_url,
         webhook_verify_token
       })
     });
 
     const data = await r.json().catch(() => ({}));
-
     if (!r.ok) {
-      // Esto es lo importante: ahora sí te va a decir el error real de Easy
-      return res.status(r.status).json({ error: data.message || data.code || 'Error de Easy', detail: data });
+      return res.status(r.status).json({ error: data.message || data.code || 'Error de Easy', detail: data, url });
     }
-
     return res.status(200).json(data);
   } catch (e) {
-    return res.status(500).json({ error: 'fetch failed en backend: ' + e.message });
+    return res.status(500).json({
+      error: 'fetch failed en backend',
+      url,
+      message: e.message,
+      cause: String(e.cause || '')
+    });
   }
 }
