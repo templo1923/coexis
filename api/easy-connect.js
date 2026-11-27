@@ -1,32 +1,42 @@
-// api/easy-connect.js — Backend Vercel. La key SOLO aquí, desde process.env
 export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST' });
-  const { external_ref, webhook_url, webhook_verify_token, redirect_url } = req.body || {};
-  if (!external_ref || !webhook_url || !webhook_verify_token || !redirect_url) {
-    return res.status(400).json({ error: 'Faltan external_ref, webhook_url, webhook_verify_token, redirect_url' });
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
   }
-  if (!webhook_url.startsWith('https://')) return res.status(400).json({ error: 'webhook_url debe ser https' });
-  if (webhook_url.length > 200) return res.status(400).json({ error: 'webhook_url supera 200 caracteres' });
 
-  const apiKey = process.env.EASYCOEXISTENCE_API_KEY;
-  if (!apiKey) return res.status(500).json({ error: 'Falta EASYCOEXISTENCE_API_KEY en Vercel > Settings > Environment Variables' });
+  const apiKey = process.env.EASYCOEXISTENCE_API_KEY || process.env.EC_API_KEY;
+  const baseUrl = (process.env.EASYCOEXISTENCE_BASE_URL || 'https://easycoexistence.com/api/v1').replace(/\/$/, '');
 
-  const EASY_BASE = process.env.EASYCOEXISTENCE_BASE_URL || 'https://api.easycoexistence.com';
+  if (!apiKey) {
+    return res.status(500).json({ error: 'Falta EASYCOEXISTENCE_API_KEY en Vercel' });
+  }
+
+  const { webhook_url, webhook_verify_token, external_ref } = req.body || {};
+
   try {
-    const r = await fetch(`${EASY_BASE}/connect-sessions`, {
+    const r = await fetch(`${baseUrl}/connect-sessions`, {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ channel: 'whatsapp', external_ref, redirect_url, webhook_url, webhook_verify_token }),
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        channel: 'whatsapp',
+        redirect_url: 'https://coexis-one.vercel.app/connect-return.html',
+        external_ref: external_ref || 'maik',
+        webhook_url,
+        webhook_verify_token
+      })
     });
+
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) return res.status(r.status).json({ error: data.message || data.error || JSON.stringify(data), raw: data });
-    return res.status(200).json({
-      session_id: data.session_id || data.id,
-      hosted_url: data.hosted_url || data.url || data.connect_url,
-      external_ref: data.external_ref || external_ref,
-      raw: data,
-    });
+
+    if (!r.ok) {
+      // Esto es lo importante: ahora sí te va a decir el error real de Easy
+      return res.status(r.status).json({ error: data.message || data.code || 'Error de Easy', detail: data });
+    }
+
+    return res.status(200).json(data);
   } catch (e) {
-    return res.status(500).json({ error: String(e.message || e) });
+    return res.status(500).json({ error: 'fetch failed en backend: ' + e.message });
   }
 }
