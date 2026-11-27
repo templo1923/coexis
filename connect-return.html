@@ -1,8 +1,238 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Conexión completada</title><link rel="stylesheet" href="/style.css"></head>
-<body><div class="wrap"><div class="card"><h1>Listo ✅</h1>
-<p>Volviste de EasyCoexistence. Si el número quedó conectado, los mensajes ya van directo a la URL que pusiste en el formulario.</p>
-<p><b>Ahora prueba:</b> desde otro celular, mándale un mensaje al número conectado. Debe llegar a tu panel / webhook, no a esta landing.</p>
-<p><a href="/">← Conectar otro número</a></p>
-<pre id="out"></pre><script>document.getElementById('out').textContent = location.search || '(sin parámetros en la URL)';</script>
-</div></div></body></html>
+<html lang="es">
+<head>
+<【entity-meta¦canonical_name=Meta】 charset="utf-8">
+<【entity-meta¦canonical_name=Meta】 name="viewport" content="width=device-width, initial-scale=1">
+<title>Conexión completada</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:20px}
+  .wrap{max-width:760px;margin:0 auto}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:22px;margin-bottom:16px}
+  h1{margin:0 0 8px;font-size:26px}
+  h2{font-size:18px;margin:22px 0 10px;border-top:1px solid #334155;padding-top:16px}
+  p{line-height:1.5;color:#cbd5e1}
+  .row{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;margin:8px 0}
+  .row b{font-size:13px;color:#94a3b8;display:block;margin-bottom:4px}
+  .row span{word-break:break-all;font-size:14px}
+  .row code{word-break:break-all;font-size:13px}
+  button{cursor:pointer;background:#22c55e;color:#052e16;border:0;border-radius:8px;padding:8px 12px;font-weight:700;white-space:nowrap}
+  button.secondary{background:#334155;color:#fff}
+  button.ghost{background:transparent;border:1px solid #475569;color:#e2e8f0}
+  .check{display:flex;gap:10px;align-items:center;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;margin:8px 0}
+  .check .icon{font-size:20px}
+  .ok{color:#4ade80}.fail{color:#f87171}.warn{color:#facc15}
+  .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;background:#14532d;color:#bbf7d0}
+  .badge.fail{background:#7f1d1d;color:#fecaca}
+  pre{white-space:pre-wrap;word-break:break-all;background:#020617;border:1px solid #334155;border-radius:10px;padding:12px;font-size:12px;max-height:300px;overflow:auto}
+  details summary{cursor:pointer;font-weight:700}
+  .muted{color:#94a3b8;font-size:13px}
+  a{color:#4ade80}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="card">
+  <h1>Listo ✅</h1>
+  <p id="statusLine">Verificando tu conexión...</p>
+  <p><span id="statusBadge" class="badge">Conectando...</span> <span id="sessionLine" class="muted"></span></p>
+  <p><b>Ahora prueba:</b> desde otro celular, mándale un mensaje al número conectado. Debe llegar a tu panel / webhook, no a esta landing.</p>
+  <p><a href="/">← Conectar otro número</a> &nbsp; <button class="secondary" id="btnReverificar">Re-verificar ahora</button></p>
+  <p id="errorBox" class="fail" style="display:none"></p>
+</div>
+
+<div class="card" id="datosCard" style="display:none">
+  <h2>1. Datos de la conexión - lo que necesita tu panel</h2>
+  <p class="muted">Esto viene directo de Easy con tu session, sin entrar al panel de Easy.</p>
+
+  <div class="row"><div><b>Número</b><span id="vNumero">-</span></div><button data-copy="numero">Copiar</button></div>
+  <div class="row"><div><b>WABA ID</b><span id="vWaba">-</span></div><button data-copy="waba_id">Copiar</button></div>
+  <div class="row"><div><b>Phone Number ID</b><span id="vPhoneId">-</span></div><button data-copy="phone_number_id">Copiar</button></div>
+  <div class="row"><div><b>App ID</b><span id="vAppId">-</span></div><button data-copy="app_id">Copiar</button></div>
+  <div class="row"><div><b>Access Token</b><span id="vToken">-</span><br><span class="muted">Se copia completo pero solo se muestra enmascarado.</span></div><button data-copy="access_token">Copiar token</button></div>
+  <div class="row"><div><b>Webhook URL que quedó en Easy</b><span id="vWebhook">-</span></div><button data-copy="webhook_url">Copiar</button></div>
+  <div class="row"><div><b>Verify Token</b><span id="vVerify">-</span></div><button data-copy="webhook_verify_token">Copiar</button></div>
+  <div class="row"><div><b>Modo inbound</b><span id="vModo">-</span></div><span></span></div>
+  <div class="row"><div><b>External Ref</b><span id="vRef">-</span></div><span></span></div>
+
+  <button id="btnCopiarTodo">Copiar todo para SellerChat</button>
+  <p class="muted" id="copiadoMsg" style="display:none">Copiado ✅ Pégalo en tu panel.</p>
+</div>
+
+<div class="card" id="verifCard" style="display:none">
+  <h2>2. Verificación contra Meta - ¿todo quedó OK?</h2>
+  <p class="muted">Esto consulta la Graph API con tu token para saber qué app está suscrita y si tu webhook responde.</p>
+
+  <div class="check"><span class="icon" id="cPhoneIcon">⏳</span><div><b>Número existe en 【entity-Meta¦canonical_name=Meta】</b><br><span id="cPhoneText" class="muted">Verificando...</span></div></div>
+  <div class="check"><span class="icon" id="cWabaIcon">⏳</span><div><b>WABA existe</b><br><span id="cWabaText" class="muted">Verificando...</span></div></div>
+  <div class="check"><span class="icon" id="cAppIcon">⏳</span><div><b>App suscrita a la WABA</b><br><span id="cAppText" class="muted">Verificando...</span></div></div>
+  <div class="check"><span class="icon" id="cHookIcon">⏳</span><div><b>Webhook de tu panel responde</b><br><span id="cHookText" class="muted">Verificando...</span></div></div>
+
+  <h2>3. Qué poner en SellerChat</h2>
+  <div class="row"><div><b>Phone Number ID</b><span id="sPhone">-</span></div></div>
+  <div class="row"><div><b>WABA ID</b><span id="sWaba">-</span></div></div>
+  <div class="row"><div><b>Number</b><span id="sNumero">-</span></div></div>
+  <div class="row"><div><b>Access Token</b><span>Usa el botón Copiar token de arriba</span></div></div>
+  <div class="row"><div><b>App ID</b><span id="sApp">-</span></div></div>
+  <p class="muted">Nota: el callback_url que ves en Meta con /subscriptions siempre es el de Easy, porque Easy es el Tech Provider. Tu webhook de SellerChat se verifica por el campo webhook_url de Easy + el ping de arriba, no buscando tu URL en Meta.</p>
+</div>
+
+<div class="card">
+  <h2>Debug</h2>
+  <details>
+    <summary>Ver respuesta completa de Easy / Meta</summary>
+    <pre id="out">Cargando...</pre>
+  </details>
+</div>
+
+</div>
+
+<script>
+let CONN = {};
+let VER = {};
+
+function maskToken(t){
+  if(!t) return '-';
+  if(t.length <= 8) return '••••••••';
+  return '••••' + t.slice(-4);
+}
+function maskVerify(t){
+  if(!t) return '-';
+  if(t.length <= 6) return '••••';
+  return t.slice(0,3) + '••••' + t.slice(-2);
+}
+function setCheck(iconId, textId, ok, text){
+  document.getElementById(iconId).textContent = ok === true ? '✅' : ok === false ? '❌' : '⚠️';
+  document.getElementById(textId).textContent = text;
+}
+async function copyText(txt){
+  try{ await navigator.clipboard.writeText(txt || ''); return true; }
+  catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = txt || ''; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove(); return true;
+  }
+}
+
+async function load(){
+  const params = new URLSearchParams(location.search);
+  const session = params.get('session');
+  const status = params.get('status');
+  const external_ref = params.get('external_ref');
+
+  document.getElementById('sessionLine').textContent = session ? 'session: ' + session.slice(0,12) + '...' : '';
+  document.getElementById('out').textContent = location.search || '(sin parámetros en la URL)';
+
+  if(!session){
+    document.getElementById('statusLine').textContent = 'No llegó session en la URL. Vuelve a dar Conectar desde la landing.';
+    document.getElementById('statusBadge').textContent = 'Sin session';
+    document.getElementById('statusBadge').classList.add('fail');
+    return;
+  }
+
+  if(status && status !== 'connected'){
+    document.getElementById('statusLine').textContent = 'Easy devolvió status: ' + status;
+  }
+
+  try{
+    // 1. Traer todo de Easy con el session
+    const r = await fetch('/api/easy-connection?session=' + encodeURIComponent(session) + '&external_ref=' + encodeURIComponent(external_ref || ''));
+    const conn = await r.json();
+    if(!r.ok) throw new Error(conn.error || 'No se pudo traer la conexión de Easy');
+
+    CONN = conn;
+    document.getElementById('datosCard').style.display = 'block';
+    document.getElementById('statusLine').textContent = 'Conectado. Estos son los datos que tu panel necesita, ya verificados abajo.';
+    document.getElementById('statusBadge').textContent = 'Conectado';
+    document.getElementById('vNumero').textContent = conn.number || '-';
+    document.getElementById('vWaba').textContent = conn.waba_id || '-';
+    document.getElementById('vPhoneId').textContent = conn.phone_number_id || '-';
+    document.getElementById('vAppId').textContent = conn.app_id || 'Ver en Identificadores técnicos en Easy';
+    document.getElementById('vToken').textContent = maskToken(conn.access_token);
+    document.getElementById('vWebhook').textContent = conn.webhook_url || '-';
+    document.getElementById('vVerify').textContent = maskVerify(conn.webhook_verify_token);
+    document.getElementById('vModo').textContent = conn.inbound_mode || 'Directo a tu sistema';
+    document.getElementById('vRef').textContent = conn.external_ref || external_ref || '-';
+
+    document.getElementById('sPhone').textContent = conn.phone_number_id || '-';
+    document.getElementById('sWaba').textContent = conn.waba_id || '-';
+    document.getElementById('sNumero').textContent = conn.number || '-';
+    document.getElementById('sApp').textContent = conn.app_id || '-';
+
+    // 2. Verificar contra Meta
+    document.getElementById('verifCard').style.display = 'block';
+    const rv = await fetch('/api/easy-verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(conn)
+    });
+    const ver = await rv.json();
+    VER = ver;
+    if(!rv.ok) throw new Error(ver.error || 'Error en verificación');
+
+    setCheck('cPhoneIcon','cPhoneText', ver.phone?.ok, ver.phone?.ok
+      ? 'OK - ' + (ver.phone.display_phone_number || '') + ' | Calidad: ' + (ver.phone.quality_rating || 'Sin calificación') + ' | Límite: ' + (ver.phone.messaging_limit_tier || '250/día')
+      : 'Falló - ' + JSON.stringify(ver.phone?.data || ver.phone || {}));
+
+    setCheck('cWabaIcon','cWabaText', ver.waba?.ok, ver.waba?.ok
+      ? 'OK - ' + (ver.waba.name || ver.waba.id || '')
+      : 'Falló - ' + JSON.stringify(ver.waba?.data || ver.waba || {}));
+
+    const appIds = ver.subscribed_apps?.app_ids || [];
+    const coincide = ver.app_id_coincide;
+    setCheck('cAppIcon','cAppText', appIds.length > 0, appIds.length > 0
+      ? 'Apps suscritas: ' + appIds.join(', ') + (coincide === true ? ' | ✅ Coincide con tu App ID' : coincide === false ? ' | ⚠️ No coincide con tu App ID, revisa' : '')
+      : 'Sin apps suscritas - la WABA no tiene app suscrita');
+
+    setCheck('cHookIcon','cHookText', ver.webhook_ping?.ok, ver.webhook_ping?.ok
+      ? 'Responde - Status ' + ver.webhook_ping.status + ' - ' + (ver.webhook_ping.note || '')
+      : 'No responde - ' + (ver.webhook_ping?.note || 'fetch failed') + ' - Revisa que tu webhook de SellerChat esté vivo');
+
+    const maskedRaw = JSON.parse(JSON.stringify({ conn: CONN, verify: VER }, (k,v) => {
+      if(k === 'access_token') return maskToken(v);
+      if(k === 'webhook_verify_token') return maskVerify(v);
+      return v;
+    }));
+    document.getElementById('out').textContent = JSON.stringify(maskedRaw, null, 2);
+
+  }catch(e){
+    document.getElementById('errorBox').style.display = 'block';
+    document.getElementById('errorBox').textContent = 'Error: ' + e.message;
+    document.getElementById('statusBadge').textContent = 'Error';
+    document.getElementById('statusBadge').classList.add('fail');
+    document.getElementById('out').textContent = 'Error: ' + e.message;
+  }
+}
+
+document.addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-copy]');
+  if(btn){
+    const key = btn.getAttribute('data-copy');
+    const val = CONN[key] || '';
+    if(!val) return;
+    await copyText(val);
+    const old = btn.textContent; btn.textContent = 'Copiado ✅';
+    setTimeout(()=> btn.textContent = old, 1500);
+  }
+});
+
+document.getElementById('btnCopiarTodo').addEventListener('click', async () => {
+  const txt = 'Phone Number ID: ' + (CONN.phone_number_id || '') + '\n'
+    + 'WABA ID: ' + (CONN.waba_id || '') + '\n'
+    + 'Number: ' + (CONN.number || '') + '\n'
+    + 'Access Token: ' + (CONN.access_token || '') + '\n'
+    + 'App ID: ' + (CONN.app_id || '') + '\n'
+    + 'Webhook URL: ' + (CONN.webhook_url || '') + '\n'
+    + 'Verify Token: ' + (CONN.webhook_verify_token || '');
+  await copyText(txt);
+  document.getElementById('copiadoMsg').style.display = 'block';
+  setTimeout(()=> document.getElementById('copiadoMsg').style.display = 'none', 3000);
+});
+
+document.getElementById('btnReverificar').addEventListener('click', () => location.reload());
+
+load();
+</script>
+</body>
+</html>
