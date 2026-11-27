@@ -1,87 +1,79 @@
+// Segun docs EasyCoexistence:
+// GET /connect-sessions/:id -> connection_id, token_ready, webhook_url, last_error
+// GET /connections/:id?credentials=1 -> waba_id, phone_number_id, webhook_url, credentials { graph_api_base, send_endpoint, access_token }
+// Sin ?credentials=1 NO viene token.
+// Docs: https://easycoexistence.com/docs/platforms/credentials
 export default async function handler(req, res) {
-  const { session, external_ref } = req.query || {};
-  if (!session && !external_ref) return res.status(400).json({ error: 'Falta session' });
+  const { session, connection_id: qConnId, external_ref } = req.query || {};
+  if (!session && !qConnId && !external_ref) return res.status(400).json({ error: 'Falta session o connection_id' });
 
   const apiKey = process.env.EASYCOEXISTENCE_API_KEY || process.env.EC_API_KEY;
+  if (!apiKey) return res.status(500).json({ error: 'Falta EASYCOEXISTENCE_API_KEY en Vercel' });
   const base = 'https://easycoexistence.com/api/v1';
   const headers = { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' };
 
-  async function tryGet(url){
-    try{
-      const r = await fetch(url, { headers });
-      const j = await r.json().catch(()=> ({}));
-      return { url, ok: r.ok, status: r.status, json: j };
-    }catch(e){ return { url, ok: false, status: 0, json: { message: e.message } }; }
+  async function get(url) {
+    const r = await fetch(url, { headers });
+    const j = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, json: j };
   }
 
-  // Busca recursivo cualquier key en un objeto anidado
-  function deepFind(obj, keys, out = {}){
-    if(!obj || typeof obj !== 'object') return out;
-    if(Array.isArray(obj)){ obj.forEach(o => deepFind(o, keys, out)); return out; }
-    for(const k of Object.keys(obj)){
-      if(keys.includes(k) && obj[k] && !out[k]) out[k] = obj[k];
-      if(typeof obj[k] === 'object') deepFind(obj[k], keys, out);
-    }
-    return out;
+  // 1. Sesion -> connection_id
+  let sess = null;
+  if (session) {
+    const s = await get(`${base}/connect-sessions/${session}`);
+    if (s.ok) sess = s.json;
   }
-  function collectObjects(j, arr = []){
-    if(!j || typeof j !== 'object') return arr;
-    if(Array.isArray(j)){ j.forEach(o => collectObjects(o, arr)); return arr; }
-    arr.push(j);
-    if(Array.isArray(j.data)) j.data.forEach(o => collectObjects(o, arr));
-    if(Array.isArray(j.connections)) j.connections.forEach(o => collectObjects(o, arr));
-    if(j.connection) collectObjects(j.connection, arr);
-    if(j.data && typeof j.data === 'object' && !Array.isArray(j.data)) collectObjects(j.data, arr);
-    return arr;
+  let connection_id = qConnId || (sess && sess.connection_id) || null;
+
+  // 2. Si no hay connection_id, buscar por external_ref en /connections?external_ref=
+  if (!connection_id && external_ref) {
+    const list = await get(`${base}/connections?external_ref=${encodeURIComponent(external_ref)}`);
+    const arr = list.json && Array.isArray(list.json.data) ? list.json.data : [];
+    if (arr.length > 0) connection_id = arr[0].id;
+  }
+  if (!connection_id) {
+    return res.status(404).json({
+      error: 'La sesion no tiene connection_id todavia. Revisa que status sea connected.',
+      session: sess || null,
+      hint: 'El redirect de Easy trae ?session=...&connection_id=... - usa ese connection_id'
+    });
   }
 
-  const tries = [];
-  if(session) tries.push(await tryGet(`${base}/connect-sessions/${session}`));
-  if(external_ref) tries.push(await tryGet(`${base}/connections?external_ref=${encodeURIComponent(external_ref)}`));
-  tries.push(await tryGet(`${base}/connections`));
-  if(session) tries.push(await tryGet(`${base}/connections/${session}`));
-
-  // Junta todo lo que devolvió Easy
-  let allObjs = [];
-  tries.forEach(t => { allObjs = allObjs.concat(collectObjects(t.json)); });
-
-  // Busca el objeto que sí tenga IDs - filtra por external_ref si se puede
-  let best = null;
-  for(const o of allObjs){
-    const f = deepFind(o, ['waba_id','whatsapp_business_account_id','phone_number_id','phone_id','access_token','token','app_id']);
-    if(f.waba_id || f.phone_number_id){
-      if(external_ref && o.external_ref && String(o.external_ref) !== String(external_ref)) continue;
-      if(external_ref && o.external_ref === external_ref){ best = o; break; }
-      if(!best) best = o;
-    }
+  // 3. Conexion con credenciales - ESTE es el que trae el token
+  const connRes = await get(`${base}/connections/${connection_id}?credentials=1`);
+  if (!connRes.ok) {
+    return res.status(connRes.status).json({ error: 'No se pudo traer la conexion', detail: connRes.json, connection_id });
   }
-  // Si no hay best, usa el primer objeto con webhook_url (el session)
-  if(!best) best = allObjs[0] || {};
+  const c = connRes.json;
+  const cred = c.credentials || {};
 
-  const found = deepFind(best, ['waba_id','whatsapp_business_account_id','phone_number_id','phone_id','access_token','token','system_user_token','app_id','application_id','phone_number','number','display_phone_number','webhook_url','callback_url','webhook_verify_token','verify_token','external_ref','inbound_mode']);
-  // También busca en TODOS los objetos por si el token está en otro lado
-  const foundAll = deepFind(allObjs, ['waba_id','whatsapp_business_account_id','phone_number_id','phone_id','access_token','token','app_id']);
-
-  const merged = {
+  return res.status(200).json({
     session: session || '',
-    external_ref: found.external_ref || external_ref || foundAll.external_ref || '',
-    status: 'connected',
-    number: found.phone_number || found.display_phone_number || found.number || '',
-    waba_id: found.waba_id || found.whatsapp_business_account_id || foundAll.waba_id || foundAll.whatsapp_business_account_id || '',
-    phone_number_id: found.phone_number_id || found.phone_id || foundAll.phone_number_id || foundAll.phone_id || '',
-    app_id: found.app_id || found.application_id || foundAll.app_id || '',
-    access_token: found.access_token || found.token || found.system_user_token || foundAll.access_token || foundAll.token || '',
-    webhook_url: found.webhook_url || found.callback_url || '',
-    webhook_verify_token: found.webhook_verify_token || found.verify_token || '',
-    inbound_mode: found.inbound_mode || 'Directo a tu sistema',
-    debug_tries: tries.map(t => ({ url: t.url, ok: t.ok, status: t.status, keys: Object.keys(t.json || {}) }))
-  };
-
-  // Si Easy no devolvió IDs por API, lo decimos claro para que los pegues manual
-  if(!merged.waba_id || !merged.phone_number_id || !merged.access_token){
-    merged.needs_manual = true;
-    merged.manual_reason = 'Easy no devolvió WABA / Phone ID / Token por API en esta cuenta. Cópialos de Easy > Conexión > Usa la Cloud API de 【entity-Meta¦canonical_name=Meta】 directamente y pégalos abajo.';
-  }
-
-  return res.status(200).json(merged);
+    connection_id,
+    connect_session_id: c.connect_session_id || (sess && sess.id) || '',
+    external_ref: c.external_ref || (sess && sess.external_ref) || external_ref || '',
+    status: c.status || (sess && sess.status) || 'connected',
+    // Estos SI vienen de /connections/:id segun docs
+    phone: c.phone || '',
+    name: c.name || '',
+    waba_id: c.waba_id || '',
+    phone_number_id: c.phone_number_id || '',
+    quality_rating: c.quality_rating || '',
+    messaging_tier: c.messaging_tier || '',
+    token_ready: c.token_ready ?? (sess && sess.token_ready) ?? false,
+    // webhook_url es donde Meta entrega directo, segun docs Messages
+    webhook_url: c.webhook_url || (sess && sess.webhook_url) || '',
+    // last_error: si empieza con "webhook_url was not applied" => el webhook NO quedo
+    last_error: (sess && sess.last_error) || c.last_error || null,
+    webhook_aplicado: !((sess && sess.last_error && String(sess.last_error).startsWith('webhook_url was not applied'))),
+    // Credenciales - solo con ?credentials=1
+    graph_api_base: cred.graph_api_base || 'https://graph.facebook.com/v25.0',
+    send_endpoint: cred.send_endpoint || '',
+    access_token: cred.access_token || null,
+    // verify_token NO lo devuelve la API, es el que tu mandaste al crear la sesion.
+    // Por eso la landing lo guarda en sessionStorage al crear la sesion, no lo pide a Easy.
+    // Si es null, el token no esta listo (token_ready false) o la conexion esta suspendida.
+    token_note: cred.note || null
+  });
 }
